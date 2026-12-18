@@ -52,40 +52,55 @@ const seoulTime = (iso: string) =>
 type InquiryLike = Pick<Inquiry, "company_name" | "contact_name" | "phone" | "industry" | "message" | "created_at"> &
   Partial<Pick<Inquiry, "channel" | "budget" | "has_website">>;
 
-// 희망 채널·예산·홈페이지는 선택 항목 — 비워 두면 알림톡 변수가 빈 값이 되므로 문구로 채운다
+// 희망 채널·예산·홈페이지는 선택 항목 — 고르지 않았으면 문구로 채운다
 const orUnset = (value?: string | null) => value?.trim() || "선택 안 함";
 
-/** 알림톡 템플릿 변수 — 솔라피에 등록·승인받은 템플릿의 #{변수명}과 글자 하나까지 같아야 한다 (README 참고) */
-export function templateVariables(inq: InquiryLike) {
+/** 접수 한 건의 알림 내용 — 알림톡 변수와 문자 본문이 같은 값을 쓴다 */
+function details(inq: InquiryLike) {
   return {
-    "#{업체명}": clip(inq.company_name, 40),
-    "#{담당자}": clip(inq.contact_name, 20),
-    "#{연락처}": inq.phone,
-    "#{업종}": clip(inq.industry, 30),
-    "#{희망채널}": clip(orUnset(inq.channel), 100),
-    "#{예산}": orUnset(inq.budget),
-    "#{홈페이지}": orUnset(inq.has_website),
-    "#{문의내용}": clip(inq.message.replace(/\s+/g, " ").trim(), 200),
-    "#{접수시각}": seoulTime(inq.created_at),
+    company: clip(inq.company_name, 40),
+    contact: clip(inq.contact_name, 20),
+    phone: inq.phone,
+    industry: clip(inq.industry, 30),
+    channel: clip(orUnset(inq.channel), 100),
+    budget: orUnset(inq.budget),
+    website: orUnset(inq.has_website),
+    message: clip(inq.message.replace(/\s+/g, " ").trim(), 200),
+    time: seoulTime(inq.created_at),
   };
 }
 
-/** 문자(LMS)용 본문 — 알림톡 템플릿과 같은 내용 */
+/** 알림톡 템플릿 변수 — 솔라피에서 이미 승인된 '여울디앤씨 신규 고객 접수 알림'(yeouldnc 채널)의
+    #{변수명}과 글자 하나까지 같아야 한다. 분양 현장용으로 만든 템플릿이라
+    현장명=업체명, 고객명=담당자, 광고명=접수 경로·희망 채널로 채우고 나머지는 관리자 페이지에서 본다 (README 참고) */
+export function templateVariables(inq: InquiryLike) {
+  const d = details(inq);
+  const channel = inq.channel?.trim();
+  return {
+    "#{현장명}": d.company,
+    "#{고객명}": d.contact,
+    "#{연락처}": d.phone,
+    "#{광고명}": clip(channel ? `홈페이지 상담 · ${channel}` : "홈페이지 상담", 100),
+    "#{접수시간}": d.time,
+  };
+}
+
+/** 문자(LMS)용 본문 — 템플릿 제약이 없으므로 접수 내용을 모두 넣는다 */
 export function messageText(inq: InquiryLike) {
-  const v = templateVariables(inq);
+  const d = details(inq);
   return [
     "[여울디앤씨] 새 상담 신청이 접수되었습니다.",
     "",
-    `■ 업체명: ${v["#{업체명}"]}`,
-    `■ 담당자: ${v["#{담당자}"]}`,
-    `■ 연락처: ${v["#{연락처}"]}`,
-    `■ 업종: ${v["#{업종}"]}`,
-    `■ 희망 채널: ${v["#{희망채널}"]}`,
-    `■ 예산: ${v["#{예산}"]}`,
-    `■ 홈페이지: ${v["#{홈페이지}"]}`,
-    `■ 문의내용: ${v["#{문의내용}"]}`,
+    `■ 업체명: ${d.company}`,
+    `■ 담당자: ${d.contact}`,
+    `■ 연락처: ${d.phone}`,
+    `■ 업종: ${d.industry}`,
+    `■ 희망 채널: ${d.channel}`,
+    `■ 예산: ${d.budget}`,
+    `■ 홈페이지: ${d.website}`,
+    `■ 문의내용: ${d.message}`,
     "",
-    `접수시각: ${v["#{접수시각}"]}`,
+    `접수시각: ${d.time}`,
     `관리자 페이지: ${ADMIN_URL}`,
   ].join("\n");
 }
