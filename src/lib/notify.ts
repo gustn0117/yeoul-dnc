@@ -49,7 +49,11 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 const seoulTime = (iso: string) =>
   new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-type InquiryLike = Pick<Inquiry, "company_name" | "contact_name" | "phone" | "industry" | "message" | "created_at">;
+type InquiryLike = Pick<Inquiry, "company_name" | "contact_name" | "phone" | "industry" | "message" | "created_at"> &
+  Partial<Pick<Inquiry, "channel" | "budget" | "has_website">>;
+
+// 희망 채널·예산·홈페이지는 선택 항목 — 비워 두면 알림톡 변수가 빈 값이 되므로 문구로 채운다
+const orUnset = (value?: string | null) => value?.trim() || "선택 안 함";
 
 /** 알림톡 템플릿 변수 — 솔라피에 등록·승인받은 템플릿의 #{변수명}과 글자 하나까지 같아야 한다 (README 참고) */
 export function templateVariables(inq: InquiryLike) {
@@ -58,6 +62,9 @@ export function templateVariables(inq: InquiryLike) {
     "#{담당자}": clip(inq.contact_name, 20),
     "#{연락처}": inq.phone,
     "#{업종}": clip(inq.industry, 30),
+    "#{희망채널}": clip(orUnset(inq.channel), 100),
+    "#{예산}": orUnset(inq.budget),
+    "#{홈페이지}": orUnset(inq.has_website),
     "#{문의내용}": clip(inq.message.replace(/\s+/g, " ").trim(), 200),
     "#{접수시각}": seoulTime(inq.created_at),
   };
@@ -73,6 +80,9 @@ export function messageText(inq: InquiryLike) {
     `■ 담당자: ${v["#{담당자}"]}`,
     `■ 연락처: ${v["#{연락처}"]}`,
     `■ 업종: ${v["#{업종}"]}`,
+    `■ 희망 채널: ${v["#{희망채널}"]}`,
+    `■ 예산: ${v["#{예산}"]}`,
+    `■ 홈페이지: ${v["#{홈페이지}"]}`,
     `■ 문의내용: ${v["#{문의내용}"]}`,
     "",
     `접수시각: ${v["#{접수시각}"]}`,
@@ -116,7 +126,7 @@ async function sendViaSolapi(inq: InquiryLike, recipients: string[]) {
   if (!res.ok) throw new Error(`솔라피 오류: ${json?.errorMessage || json?.message || `HTTP ${res.status}`}`);
   const failed = json?.failedMessageList ?? [];
   if (failed.length) throw new Error(`솔라피 접수 실패: ${failed.map((f) => `${f.to ?? ""} ${f.statusMessage ?? f.statusCode ?? ""}`.trim()).join(", ")}`);
-  return `${c.mode === "alimtalk" ? "카카오 알림톡" : "문자(LMS)"}으로 ${recipients.length}명에게 보냈습니다.`;
+  return `${c.mode === "alimtalk" ? "카카오 알림톡으로" : "문자(LMS)로"} ${recipients.length}명에게 보냈습니다.`;
 }
 
 async function sendViaMake(inq: InquiryLike & Partial<Inquiry>) {
@@ -154,6 +164,9 @@ export async function sendTestNotification() {
     contact_name: "홍길동",
     phone: "010-0000-0000",
     industry: "테스트",
+    channel: "네이버 광고, 메타 광고",
+    budget: "100~300만원",
+    has_website: "보유",
     message: "관리자 페이지에서 보낸 테스트 알림입니다. 실제 접수가 아닙니다.",
     created_at: new Date().toISOString(),
   });
