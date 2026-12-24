@@ -70,17 +70,19 @@ function details(inq: InquiryLike) {
   };
 }
 
-/** 알림톡 템플릿 변수 — 솔라피에서 이미 승인된 '여울디앤씨 신규 고객 접수 알림'(yeouldnc 채널)의
-    #{변수명}과 글자 하나까지 같아야 한다. 분양 현장용으로 만든 템플릿이라
-    현장명=업체명, 고객명=담당자, 광고명=접수 경로·희망 채널로 채우고 나머지는 관리자 페이지에서 본다 (README 참고) */
+/** yeouldnc 채널의 승인 템플릿 '여울디앤씨_신규광고문의'와 변수명이 일치해야 한다. */
 export function templateVariables(inq: InquiryLike) {
   const d = details(inq);
-  const channel = inq.channel?.trim();
   return {
-    "#{현장명}": d.company,
-    "#{고객명}": d.contact,
+    "#{업체명}": d.company,
+    "#{업종}": d.industry,
+    "#{담당자명}": d.contact,
     "#{연락처}": d.phone,
-    "#{광고명}": clip(channel ? `홈페이지 상담 · ${channel}` : "홈페이지 상담", 100),
+    "#{문의내용}": d.message,
+    "#{희망광고채널}": d.channel,
+    "#{월광고예산}": d.budget,
+    "#{보유여부}": d.website,
+    "#{접수경로}": "홈페이지 상담",
     "#{접수시간}": d.time,
   };
 }
